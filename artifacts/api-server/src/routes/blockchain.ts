@@ -3307,8 +3307,12 @@ async function settleActiveTrade(
     if (!account) {
       throw new Error("Cannot settle a trade without its persisted trading account.");
     }
+    const isBtc300Si85 = trade.asset === "BTC" && trade.timeframeSecs === 300
+      && Math.abs(Number(trade.payoutRate) - 0.85) < 0.000001;
     const balanceUpdate = outcome === "win"
-      ? sql`${tradingAccountsTable.balance} + (${trade.amount}::numeric * ${trade.payoutRate}::numeric)`
+      ? (isBtc300Si85
+        ? sql`${tradingAccountsTable.balance} + LEAST(${trade.amount}::numeric * ${trade.payoutRate}::numeric, 45000)`
+        : sql`${tradingAccountsTable.balance} + (${trade.amount}::numeric * ${trade.payoutRate}::numeric)`)
       : sql`${tradingAccountsTable.balance} - ${trade.amount}`;
     const [updatedAccount] = await tx.update(tradingAccountsTable).set({
       balance: balanceUpdate,
@@ -3324,7 +3328,9 @@ async function settleActiveTrade(
     }
 
     const payoutUpdate = outcome === "win"
-      ? sql`${tradesTable.amount} * ${tradesTable.payoutRate}`
+      ? (isBtc300Si85
+        ? sql`LEAST(${tradesTable.amount}::numeric * ${tradesTable.payoutRate}::numeric, 45000)`
+        : sql`${tradesTable.amount} * ${tradesTable.payoutRate}`)
       : sql`-${tradesTable.amount}`;
     const [settledTrade] = await tx.update(tradesTable).set({
       status: "completed",
