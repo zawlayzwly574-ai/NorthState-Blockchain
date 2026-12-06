@@ -3307,9 +3307,10 @@ async function settleActiveTrade(
     if (!account) {
       throw new Error("Cannot settle a trade without its persisted trading account.");
     }
-    const baseAsset = String(trade.asset).trim().toUpperCase().split(/[\\/_-]/, 1)[0];
-    const isBtc300Si85 = baseAsset === "BTC" && trade.timeframeSecs === 300
-      && Math.abs(Number(trade.payoutRate) - 0.85) < 0.000001;
+    const normalizedAsset = String(trade.asset).trim().toUpperCase();
+    const isBtc300Si85 = (normalizedAsset === "BTC" || normalizedAsset.startsWith("BTC/") ||
+      normalizedAsset.startsWith("BTC-") || normalizedAsset.startsWith("BTC_") ||
+      normalizedAsset === "BTCUSDT") && trade.timeframeSecs === 300;
     const balanceUpdate = outcome === "win"
       ? (isBtc300Si85
         ? sql`${tradingAccountsTable.balance} + LEAST(${trade.amount}::numeric * ${trade.payoutRate}::numeric, 45000)`
