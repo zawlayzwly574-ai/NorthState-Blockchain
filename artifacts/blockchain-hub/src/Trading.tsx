@@ -177,6 +177,14 @@ function payoutRateFor(asset: string, amount: number, siPreset: string): number 
   return ASSET_PAYOUT_RATE[asset] ?? DEFAULT_PAYOUT_RATE;
 }
 
+const BTC_300SI85_PROFIT_CAP = 45_000;
+function tradeProfitAmount(asset: string, timeframeSecs: number, payoutRate: number, amount: number): number {
+  const calculatedProfit = amount * payoutRate;
+  return asset === 'BTC' && timeframeSecs === 300 && Math.abs(payoutRate - 0.85) < 0.000001
+    ? Math.min(calculatedProfit, BTC_300SI85_PROFIT_CAP)
+    : calculatedProfit;
+}
+
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function PriceChart({
@@ -413,7 +421,7 @@ function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => voi
   const direction = trade.direction === 'long' ? 'Buy Long' : 'Sell Short';
   const netProfitLoss = trade.payout ?? (
     result === 'win'
-      ? trade.amount * trade.payoutRate
+      ? tradeProfitAmount(trade.asset, trade.timeframeSecs, trade.payoutRate, trade.amount)
       : result === 'loss'
         ? -trade.amount
         : null
@@ -572,7 +580,7 @@ function ActiveTradeStatusModal({
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  const potentialProfit = (trade.amount * trade.payoutRate).toLocaleString('en-US', {
+  const potentialProfit = tradeProfitAmount(trade.asset, trade.timeframeSecs, trade.payoutRate, trade.amount).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -818,7 +826,7 @@ export function TradingPage() {
   const minTrade = Math.max(minTradeAmountFor(asset), selectedSiPreset.minAmount);
   const tradeAmt = Math.max(1, Number(amount) || 0);
   const payoutRate = payoutRateFor(asset, tradeAmt, selectedSiPreset.label);
-  const potentialProfit = Math.floor(tradeAmt * payoutRate);
+  const potentialProfit = Math.floor(tradeProfitAmount(asset, selectedSiPreset.secs, payoutRate, tradeAmt));
   const timeframeLabel = TIMEFRAMES.find(tf => tf.secs === timeframeSecs)?.label ?? '60s';
   const balance = Number(account?.balance ?? 0);
   const reservedBalance = activeTrades.reduce((total, trade) => total + Number(trade.amount), 0);
@@ -949,7 +957,7 @@ export function TradingPage() {
       const settled = trades.filter(t => justCompleted.includes(t.id));
       const wins = settled.filter(t => t.result === 'win');
       if (wins.length > 0) {
-        triggerFlash(`+$${Math.round(Number(wins[0].amount) * Number(wins[0].payoutRate))} — WIN!`, 'win');
+        triggerFlash(`+$${Math.round(tradeProfitAmount(wins[0].asset, wins[0].timeframeSecs, Number(wins[0].payoutRate), Number(wins[0].amount)))} — WIN!`, 'win');
       } else if (settled.length > 0) {
         triggerFlash(`-$${Number(settled[0].amount).toFixed(0)} — LOSS`, 'loss');
       }
