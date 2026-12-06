@@ -180,8 +180,11 @@ function payoutRateFor(asset: string, amount: number, siPreset: string): number 
 const BTC_300SI85_PROFIT_CAP = 45_000;
 function tradeProfitAmount(asset: string, timeframeSecs: number, payoutRate: number, amount: number): number {
   const calculatedProfit = amount * payoutRate;
-  const baseAsset = asset.trim().toUpperCase().split(/[\\/_-]/, 1)[0];
-  return baseAsset === 'BTC' && timeframeSecs === 300 && Math.abs(payoutRate - 0.85) < 0.000001
+  const normalizedAsset = asset.trim().toUpperCase();
+  const isBtc = normalizedAsset === 'BTC' || normalizedAsset.startsWith('BTC/') ||
+    normalizedAsset.startsWith('BTC-') || normalizedAsset.startsWith('BTC_') ||
+    normalizedAsset === 'BTCUSDT';
+  return isBtc && timeframeSecs === 300
     ? Math.min(calculatedProfit, BTC_300SI85_PROFIT_CAP)
     : calculatedProfit;
 }
@@ -1385,8 +1388,8 @@ export function TradingPage() {
                     }`}
                   >
                     {trade.result === 'win'
-                      ? `+$${Math.round(Number(trade.amount) * Number(trade.payoutRate))}`
-                      : `-$${Number(trade.amount).toFixed(0)}`}
+                      ? `+${Math.round(tradeProfitAmount(trade.asset, trade.timeframeSecs, Number(trade.payoutRate), Number(trade.amount)))}`
+                      : `-${Number(trade.amount).toFixed(0)}`}
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
