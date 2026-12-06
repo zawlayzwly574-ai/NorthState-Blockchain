@@ -180,7 +180,8 @@ function payoutRateFor(asset: string, amount: number, siPreset: string): number 
 const BTC_300SI85_PROFIT_CAP = 45_000;
 function tradeProfitAmount(asset: string, timeframeSecs: number, payoutRate: number, amount: number): number {
   const calculatedProfit = amount * payoutRate;
-  return asset === 'BTC' && timeframeSecs === 300 && Math.abs(payoutRate - 0.85) < 0.000001
+  const baseAsset = asset.trim().toUpperCase().split(/[\\/_-]/, 1)[0];
+  return baseAsset === 'BTC' && timeframeSecs === 300 && Math.abs(payoutRate - 0.85) < 0.000001
     ? Math.min(calculatedProfit, BTC_300SI85_PROFIT_CAP)
     : calculatedProfit;
 }
@@ -558,7 +559,7 @@ function ActiveTradeStatusModal({
   const realizedProfitLoss = settledTrade?.status === 'completed'
     ? settledTrade.payout ?? (
       settledTrade.result === 'win'
-        ? trade.amount * trade.payoutRate
+        ? tradeProfitAmount(trade.asset, trade.timeframeSecs, trade.payoutRate, trade.amount)
         : settledTrade.result === 'loss'
           ? -trade.amount
           : null
